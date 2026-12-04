@@ -276,7 +276,7 @@ Bundle Contents
 The contents of the openshift bundles consists of the following:
 
 * Red Hat CoreOS Image | RHCOS is the only supported operating system for OpenShift Container Platform control plane, or master, machines. RHCOS is the default operating system for all cluster machines.
-    - [RHCOS Image Release Repository](http://mirror.openshift.com/pub/openshift-v4/dependencies/rhcos/latest/latest)
+    - [RHCOS Image Release Repository](https://mirror.openshift.com/pub/openshift-v4/dependencies/rhcos/latest/)
 * OpenShift Container Images
     - [Official OpenShift Released Images on Quay](https://quay.io/repository/openshift-release-dev/ocp-release?tab=tags)
     - NOTE: You will need to use the oc command to mirror the image contents
@@ -288,7 +288,7 @@ The contents of the openshift bundles consists of the following:
 * An appropriate CLI binary per cloud target selection (awscli for AWS, azure-cli python venv for Azure, gcloud-sdk for GCloud/GCP, etc.) Most cloud targets which have native ansible modules available as an interface, are excluded as an opinion. 
     - Azure-CLI is included as a python virtual environment. At time of writing, they did not have a method for sourcing a portable executable such as a static ELF binary. A python virtual environment was compiled and provided by our project maintainers for convenience.
 * `oc` binary which is also used to perform the mirroring operation of Openshift content
-    - [Official Openshift Client Binaries Repository](http://mirror.openshift.com/pub/openshift-v4/clients/ocp/latest/)
+    - [Official Openshift Client Binaries Repository](https://mirror.openshift.com/pub/openshift-v4/clients/ocp/latest/)
     - NOTE: While you can download the `openshift-install` binary from here, historically it has been found that the repo-provided executable and the "proper" executable which is supposed to be extracted from the Quay images are different. Whenever possible, please source your installer executable from the images using `oc`.
 * `openshift-install` binary which is extracted from the mirrored blobs produced by `oc` using an adequate Red Hat Cluster Manager pull secret.
     - NOTE: There is a direct relationship between this executable and the OCP release images.  If you use the wrong openshift-install executable it will lead to an unsuccessful deployment of OpenShift.
