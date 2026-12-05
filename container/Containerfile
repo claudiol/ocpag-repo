@@ -1,0 +1,79 @@
+# UBI 9 controller image for ocpag-repo.
+#
+# Includes the OpenShift stable-4.22 RHEL 9 client and oc-mirror, plus the
+# libraries an older oc-mirror tarball needs when the playbook downloads it
+# into the bundle. The git repo is not copied in; mount it at run time.
+#
+#   podman build -f container/Containerfile -t quay.io/<namespace>/ocpag:4.22 container
+
+FROM registry.access.redhat.com/ubi9/ubi:9.6
+
+ARG OCP_CHANNEL=stable-4.22
+ARG ANSIBLE_CORE_VERSION=2.20.1
+ARG PODMAN_COLLECTION_VERSION=1.20.2
+ARG MAKESELF_VERSION=2.5.0
+
+LABEL org.opencontainers.image.title="ocpag" \
+      org.opencontainers.image.description="UBI 9 image for generating OpenShift air-gap bundles" \
+      io.openshift.client.channel="${OCP_CHANNEL}"
+
+# curl-minimal is already in UBI and supplies /usr/bin/curl. The full curl
+# package conflicts with it, so it is not installed again. gpgme provides
+# libgpgme.so.11 for older oc-mirror tarballs the playbook downloads.
+RUN dnf install -y --setopt=install_weak_deps=0 --setopt=tsflags=nodocs \
+      python3.12 \
+      python3.12-pip \
+      gpgme \
+      tar \
+      gzip \
+      findutils \
+      which \
+      ca-certificates \
+      diffutils \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf
+
+# makeself is only used by generate-bundle.yml. It is not in the UBI repos.
+RUN set -euxo pipefail; \
+    curl -fsSL -o /tmp/makeself.tar.gz \
+      "https://github.com/megastep/makeself/archive/refs/tags/release-${MAKESELF_VERSION}.tar.gz"; \
+    tar -xzf /tmp/makeself.tar.gz -C /tmp; \
+    install -m 0755 "/tmp/makeself-release-${MAKESELF_VERSION}/makeself.sh" /usr/local/bin/makeself; \
+    install -m 0644 "/tmp/makeself-release-${MAKESELF_VERSION}/makeself-header.sh" /usr/local/bin/makeself-header.sh; \
+    rm -rf /tmp/makeself*
+
+# RHEL 9 builds of oc, kubectl, and oc-mirror. Checksums come from the channel index.
+RUN set -euxo pipefail; \
+    mirror="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${OCP_CHANNEL}"; \
+    cd /tmp; \
+    curl -fsSL -o sha256sum.txt "${mirror}/sha256sum.txt"; \
+    curl -fsSL -o oc-mirror.rhel9.tar.gz "${mirror}/oc-mirror.rhel9.tar.gz"; \
+    curl -fsSL -o openshift-client-linux-amd64-rhel9.tar.gz "${mirror}/openshift-client-linux-amd64-rhel9.tar.gz"; \
+    grep -E ' (oc-mirror\.rhel9\.tar\.gz|openshift-client-linux-amd64-rhel9\.tar\.gz)$' sha256sum.txt | sha256sum -c -; \
+    tar -xzf oc-mirror.rhel9.tar.gz -C /usr/local/bin oc-mirror; \
+    tar -xzf openshift-client-linux-amd64-rhel9.tar.gz -C /usr/local/bin oc kubectl; \
+    chmod 0755 /usr/local/bin/oc /usr/local/bin/kubectl /usr/local/bin/oc-mirror; \
+    rm -rf /tmp/*
+
+# ansible-core 2.20 needs Python 3.11+. UBI 9's default python3 is 3.9, so
+# Ansible lives in a 3.12 virtualenv. python3 on PATH is that interpreter so
+# scripts/mirror-to-registry.sh can import PyYAML.
+RUN set -euxo pipefail; \
+    python3.12 -m venv /opt/ocpag; \
+    /opt/ocpag/bin/pip install --no-cache-dir "ansible-core==${ANSIBLE_CORE_VERSION}"; \
+    mkdir -p /usr/share/ansible/collections; \
+    /opt/ocpag/bin/ansible-galaxy collection install \
+      --collections-path /usr/share/ansible/collections \
+      "containers.podman:${PODMAN_COLLECTION_VERSION}"; \
+    chmod -R a+rX /opt/ocpag /usr/share/ansible/collections; \
+    ln -sfn /opt/ocpag/bin/python3 /usr/local/bin/python3; \
+    ln -sfn /opt/ocpag/bin/ansible /usr/local/bin/ansible; \
+    ln -sfn /opt/ocpag/bin/ansible-playbook /usr/local/bin/ansible-playbook; \
+    ln -sfn /opt/ocpag/bin/ansible-galaxy /usr/local/bin/ansible-galaxy
+
+ENV PATH="/opt/ocpag/bin:/usr/local/bin:${PATH}" \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+WORKDIR /work
+CMD ["ansible-playbook", "--version"]
