@@ -28,6 +28,126 @@ Pre-reqs
 * python3-boto.noarch
 * containers.podman collection, only when `container_images_download` is true. Syntax-check still needs it installed.
 
+On a machine that is not RHEL 9, run the playbooks from the controller image below. The host then only needs Podman 4.3 or newer.
+
+Controller image
+--------------
+
+`container/Containerfile` builds a UBI 9 image that runs this repository. The git tree is not copied into the image. `container/ocpag.sh` mounts the working directory and your home directory, then runs the command you pass as your own user.
+
+### Why this image exists
+
+The playbooks execute Red Hat's Linux `oc-mirror`. That binary is built for RHEL. On Fedora 44 it exits immediately with:
+
+```
+oc-mirror: error while loading shared libraries: libgpgme.so.11: cannot open shared object file
+```
+
+Red Hat does not publish a Fedora build. Installing a different `oc-mirror` on the host `PATH` does not fix the mirror step, because `openshift-content-mirror` downloads `oc-mirror.tar.gz` for `desired_ocp_version` into the bundle and runs `{{ destination }}/bin/oc-mirror`. Operator discovery also calls `oc-mirror` from `PATH` (`oc-mirror list releases`).
+
+The image is the RHEL 9 library environment those binaries expect. It also installs `gpgme`, which provides `libgpgme.so.11`, so an older `oc-mirror` tarball downloaded for an earlier `desired_ocp_version` can start. The OpenShift 4.22 RHEL 9 client in the image itself only needs glibc.
+
+Ansible core 2.20 needs Python 3.11 or newer. UBI 9's system Python is 3.9, so Ansible is installed into a Python 3.12 virtualenv at `/opt/ocpag`. `python3` on `PATH` is that interpreter, which gives `scripts/mirror-to-registry.sh` PyYAML.
+
+`container_images_download` stays false for the normal path. This image does not contain Podman, so leave that flag false. The `containers.podman` collection is installed so playbook parsing can resolve `containers.podman.podman_save`.
+
+### What the image contains
+
+| Piece | Source | Purpose |
+|--|--|--|
+| `oc`, `kubectl` | `stable-4.22` `openshift-client-linux-amd64-rhel9.tar.gz` | Client binaries on `PATH` |
+| `oc-mirror` | `stable-4.22` `oc-mirror.rhel9.tar.gz` | `oc-mirror list releases` and any direct client use |
+| `gpgme` | UBI 9 | `libgpgme.so.11` for older `oc-mirror` archives the playbook downloads |
+| `ansible-core` 2.20.1 | PyPI, Python 3.12 venv | Runs the playbooks |
+| `containers.podman` 1.20.2 | Ansible Galaxy, `/usr/share/ansible/collections` | Module resolution during the run |
+| `makeself` 2.5.0 | GitHub tag `release-2.5.0` | Self-extracting `.run` files from `generate-bundle.yml` |
+| `curl` | UBI `curl-minimal` | Version lookups in the fact playbooks |
+
+### Build and push
+
+Log in to the registry that will store the image, then build. `--push` uploads that tag after the build succeeds.
+
+```
+podman login quay.io
+container/build.sh quay.io/<namespace>/ocpag:4.22
+container/build.sh quay.io/<namespace>/ocpag:4.22 --push
+```
+
+`container/build.sh` options:
+
+| Option | Description |
+|--|--|
+| image name | Tag to create. Required unless `OCPAG_IMAGE` is set. Example: `quay.io/<namespace>/ocpag:4.22` |
+| `OCPAG_IMAGE` | Same tag, read from the environment when no image name is given on the command line |
+| `--push` | Run `podman push` on the tag after the build |
+| `--build-arg KEY=VALUE` | Passed through to `podman build`. Repeat for each argument |
+| `-h`, `--help` | Print usage and exit |
+
+Build arguments accepted by `container/Containerfile`. Each has a default, so a normal build does not need any of them.
+
+| Build argument | Default | Effect |
+|--|--|--|
+| `OCP_CHANNEL` | `stable-4.22` | Client channel under `mirror.openshift.com`. `oc`, `kubectl`, and `oc-mirror` are the RHEL 9 archives from that channel, checked against its `sha256sum.txt` |
+| `ANSIBLE_CORE_VERSION` | `2.20.1` | `ansible-core` version installed in the virtualenv. Keep this aligned with `requirements.txt` |
+| `PODMAN_COLLECTION_VERSION` | `1.20.2` | `containers.podman` collection version |
+| `MAKESELF_VERSION` | `2.5.0` | makeself release installed as `/usr/local/bin/makeself` |
+
+```
+container/build.sh quay.io/<namespace>/ocpag:4.22 \
+  --build-arg OCP_CHANNEL=stable-4.22 \
+  --build-arg ANSIBLE_CORE_VERSION=2.20.1
+```
+
+The same build without the helper:
+
+```
+podman build -f container/Containerfile \
+  --build-arg OCP_CHANNEL=stable-4.22 \
+  -t quay.io/<namespace>/ocpag:4.22 \
+  container
+podman push quay.io/<namespace>/ocpag:4.22
+```
+
+### Run
+
+Set `OCPAG_IMAGE` to the tag you pushed, then put the command after `container/ocpag.sh`. The script has no other flags. Podman 4.3 or newer is required.
+
+```
+export OCPAG_IMAGE=quay.io/<namespace>/ocpag:4.22
+
+container/ocpag.sh ansible-playbook generate.yml -e @my_variables.yml
+container/ocpag.sh ./create-bundle.sh my_variables.yml
+container/ocpag.sh ./scripts/mirror-to-registry.sh --vars my_variables.yml
+container/ocpag.sh ./scripts/mirror-to-registry.sh --vars my_variables.yml --only release --dry-run
+container/ocpag.sh oc-mirror version
+container/ocpag.sh bash
+```
+
+`ocpag.sh` always applies this Podman invocation:
+
+| Behavior | Detail |
+|--|--|
+| Image pull | `--pull=newer` |
+| Lifetime | `--rm` and an interactive TTY |
+| SELinux | `--security-opt label=disable`, so the Fedora host can read and write the mounted repo |
+| Open files | `--ulimit nofile=65536:65536` for large `oc-mirror` runs |
+| User | `--userns keep-id` with your uid and gid, so files created in the bundle stay owned by you |
+| Work directory | The directory where you launched the script, mounted at the same path |
+| Home | `$HOME` mounted at the same path. This is how `~/.docker/config.json` and a pull secret under your home directory stay visible |
+| Trust store | Host `/etc/pki` when `/etc/pki/tls` exists, otherwise `/etc/ssl`, otherwise `/usr/share/ca-certificates`, mounted read-only |
+| Already inside a container | The script skips Podman and executes the command directly |
+
+Environment variables forwarded into the container when they are set on the host:
+
+| Variable | Used for |
+|--|--|
+| `ANSIBLE_STDOUT_CALLBACK` | Ansible output format |
+| `KUBECONFIG` | Client configuration. Keep the file under `$HOME` so the mount can see it |
+| `http_proxy`, `https_proxy`, `no_proxy` | Outbound downloads |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Same proxy settings, uppercase form |
+
+`destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME` or under the directory you launched from. Those are the only paths mounted into the container. Log in to the mirror registry on the host before a push. The container reads the auth file at the mounted `authfile` path, which defaults to `~/.docker/config.json`.
+
 Pre-Generated Bundles
 --------------
 
@@ -76,7 +196,9 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 Use Guide
 --------------
 
-While it is preferred to just download one of the pre-fabricated bundles we have provided above in the release download links, if you need to generate a bundle with your own custom code, or for a different version of Openshift, please feel free to follow these instructions:
+While it is preferred to just download one of the pre-fabricated bundles we have provided above in the release download links, if you need to generate a bundle with your own custom code, or for a different version of Openshift, please feel free to follow these instructions.
+
+On a machine that is not RHEL 9, set `OCPAG_IMAGE` and prefix each command below with `container/ocpag.sh`. The Controller image section above has the build, push, and run options.
 
 <br />
 
