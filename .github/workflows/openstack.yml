@@ -22,35 +22,35 @@ jobs:
       OCP_VERSION: ${{ secrets.OCP_VERSION }}
     steps:
 
-      - name: Checkout current branch
-        uses: actions/checkout@master
-        with:
-          ref: ${{ github.ref }}
+    - name: Checkout current branch
+      uses: actions/checkout@master
+      with:
+        ref: ${{ github.ref }}
 
-      - name: Clean and Prepare
-        run: |
-          rm -rf {openstack-content,openstack}
-          mkdir -p {openstack-content,openstack}
-          rm -f /tmp/pull_secret.txt
-          echo $PULL_SECRET > /tmp/pull_secret.txt
+    - name: Clean and Prepare
+      run: |
+        rm -rf {openstack-content,openstack}
+        mkdir -p {openstack-content,openstack}
+        rm -f /tmp/pull_secret.txt
+        echo $PULL_SECRET > /tmp/pull_secret.txt
 
-      - name: Write Variables File
-        run: |
-          cat > gh_actions_variables.yml << EOF
-          ocp_version: $OCP_VERSION
-          pull_secret_path: /tmp/pull_secret.txt
-          os_platform: linux
-          destination: openstack-content
-          cloud_selection: openstack
-          EOF
+    - name: Write Variables File
+      run: |
+        cat > gh_actions_variables.yml << EOF
+        ocp_version: $OCP_VERSION
+        pull_secret_path: /tmp/pull_secret.txt
+        os_platform: linux
+        destination: openstack-content
+        cloud_selection: openstack
+        EOF
 
-      - name: Generate Bundle Content
-        run: |
-          ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
+    - name: Generate Bundle Content
+      run: |
+        ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
 
-      - name: Compress and Package Content
-        run: |
-          tar -czvf openstack/openshift4-openstack-linux-$OCP_VERSION-x86_64.tar.gz openstack-content/*
+    - name: Compress and Package Content
+      run: |
+        tar -czvf openstack/openshift4-openstack-linux-$OCP_VERSION-x86_64.tar.gz openstack-content/*
 
 
   # checksum the file and prepare for upload
@@ -60,11 +60,11 @@ jobs:
     needs: generate_openstack_bundle
     steps:
 
-      - name: Checksum File
-        run: |
-          rm -f openstack/sha256sum.txt
-          (sha256sum openstack/* | sed 's, .*/, ,') > openstack-content/sha256sum.txt
-          mv openstack-content/sha256sum.txt openstack/
+    - name: Checksum File
+      run: |
+        rm -f openstack/sha256sum.txt
+        (sha256sum openstack/* | sed 's, .*/, ,') > openstack-content/sha256sum.txt
+        mv openstack-content/sha256sum.txt openstack/
 
   # this will upload whatever is in the local openstack directory to the remote openstack directory in the S3 bucket.
   upload_openstack_bundle:

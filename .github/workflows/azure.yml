@@ -22,35 +22,35 @@ jobs:
       OCP_VERSION: ${{ secrets.OCP_VERSION }}
     steps:
 
-      - name: Checkout current branch
-        uses: actions/checkout@master
-        with:
-          ref: ${{ github.ref }}
+    - name: Checkout current branch
+      uses: actions/checkout@master
+      with:
+        ref: ${{ github.ref }}
 
-      - name: Clean and Prepare
-        run: |
-          rm -rf {azure-content,azure}
-          mkdir -p {azure-content,azure}
-          rm -f /tmp/pull_secret.txt
-          echo $PULL_SECRET > /tmp/pull_secret.txt
+    - name: Clean and Prepare
+      run: |
+        rm -rf {azure-content,azure}
+        mkdir -p {azure-content,azure}
+        rm -f /tmp/pull_secret.txt
+        echo $PULL_SECRET > /tmp/pull_secret.txt
 
-      - name: Write Variables File
-        run: |
-          cat > gh_actions_variables.yml << EOF
-          ocp_version: $OCP_VERSION
-          pull_secret_path: /tmp/pull_secret.txt
-          os_platform: linux
-          destination: azure-content
-          cloud_selection: azure
-          EOF
+    - name: Write Variables File
+      run: |
+        cat > gh_actions_variables.yml << EOF
+        ocp_version: $OCP_VERSION
+        pull_secret_path: /tmp/pull_secret.txt
+        os_platform: linux
+        destination: azure-content
+        cloud_selection: azure
+        EOF
 
-      - name: Generate Bundle Content
-        run: |
-          ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
+    - name: Generate Bundle Content
+      run: |
+        ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
 
-      - name: Compress and Package Content
-        run: |
-          tar -czvf azure/openshift4-azure-linux-$OCP_VERSION-x86_64.tar.gz azure-content/*
+    - name: Compress and Package Content
+      run: |
+        tar -czvf azure/openshift4-azure-linux-$OCP_VERSION-x86_64.tar.gz azure-content/*
 
 
   # checksum the file and prepare for upload
@@ -60,11 +60,11 @@ jobs:
     needs: generate_azure_bundle
     steps:
 
-      - name: Checksum File
-        run: |
-          rm -f azure/sha256sum.txt
-          (sha256sum azure/* | sed 's, .*/, ,') > azure-content/sha256sum.txt
-          mv azure-content/sha256sum.txt azure/
+    - name: Checksum File
+      run: |
+        rm -f azure/sha256sum.txt
+        (sha256sum azure/* | sed 's, .*/, ,') > azure-content/sha256sum.txt
+        mv azure-content/sha256sum.txt azure/
 
   # this will upload whatever is in the local azure directory to the remote azure directory in the S3 bucket.
   upload_azure_bundle:
