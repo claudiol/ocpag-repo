@@ -134,6 +134,7 @@ container/ocpag.sh bash
 | User | `--userns keep-id` with your uid and gid, so files created in the bundle stay owned by you |
 | Work directory | The directory where you launched the script, mounted at the same path |
 | Home | `$HOME` mounted at the same path. This is how `~/.docker/config.json` and a pull secret under your home directory stay visible |
+| Podman login | `$XDG_RUNTIME_DIR` mounted read-only. `oc-mirror` reads `$XDG_RUNTIME_DIR/containers/auth.json` from that directory |
 | Trust store | Host `/etc/pki` when `/etc/pki/tls` exists, otherwise `/etc/ssl`, otherwise `/usr/share/ca-certificates`, mounted read-only |
 | Already inside a container | The script skips Podman and executes the command directly |
 
@@ -146,7 +147,7 @@ Environment variables forwarded into the container when they are set on the host
 | `http_proxy`, `https_proxy`, `no_proxy` | Outbound downloads |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Same proxy settings, uppercase form |
 
-`destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME` or under the directory you launched from. Those are the only paths mounted into the container. Log in to the mirror registry on the host before a push. The container reads the auth file at the mounted `authfile` path, which defaults to `~/.docker/config.json`.
+`destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME`, under the directory you launched from, or under `$XDG_RUNTIME_DIR`. Those are the paths mounted into the container. Log in to `registry.redhat.io` with Podman on the host before listing or mirroring operator catalogs. `oc-mirror` reads `$XDG_RUNTIME_DIR/containers/auth.json` for that login. Log in to the mirror registry on the host before a push.
 
 Pre-Generated Bundles
 --------------
