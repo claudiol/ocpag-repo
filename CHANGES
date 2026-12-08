@@ -1,3 +1,6 @@
+* 379899c - README Updates (#10) (Lester Claudio)
+* 7dcf26b - Workflows updates (#9) (Lester Claudio)
+* a12cee8 - Let oc-mirror use the host Podman login from the controller container. (#8) (Lester Claudio)
 * 8867893 - New OCPAG Container build (#7) (Lester Claudio)
 * 5073f25 - Gitlab merge (#6) (Lester Claudio)
 * 17b636e - Gitlab merge (#5) (Lester Claudio)
