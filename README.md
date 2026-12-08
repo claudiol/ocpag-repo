@@ -6,7 +6,7 @@ Openshift 4 Offline Bundle Generation Tool
 
 Generates an Openshift dependency bundle for desired cloud, execution platform, and latest version. This is used to aggregate dependencies from all of the various Red Hat official resources. You choose how to compress/package the directory contents.
 
-This tool does not create the tarball for you, but pre-baked packages are available below if you do not wish to execute your own.
+The playbooks write that content under `destination` on disk. Run `generate-bundle.yml` when you also want self-extracting `.run` installers. This repository does not publish pre-built bundles.
 
 This tool will not assume simultaneous contiguous access to a destination image repository. This tool is used to produce local disk content only.
 
@@ -149,18 +149,6 @@ Environment variables forwarded into the container when they are set on the host
 
 `destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME`, under the directory you launched from, or under `$XDG_RUNTIME_DIR`. Those are the paths mounted into the container. Log in to `registry.redhat.io` with Podman on the host before listing or mirroring operator catalogs. `oc-mirror` reads `$XDG_RUNTIME_DIR/containers/auth.json` for that login. Log in to the mirror registry on the host before a push.
 
-Pre-Generated Bundles
---------------
-
-Please check releases for latest download links.
-
-<br />
-
-| Status | Download Link | Checksum |
-|--|--|--|
-
-<br />
-
 Playbook Variables
 --------------
 
@@ -194,10 +182,23 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 
 <br />
 
+Operator catalogs
+--------------
+
+The operator roles mirror three catalogs. `olm_catalog_version` supplies the version tag:
+
+* `registry.redhat.io/redhat/redhat-operator-index:v{{ olm_catalog_version }}`
+* `registry.redhat.io/redhat/certified-operator-index:v{{ olm_catalog_version }}`
+* `registry.redhat.io/redhat/community-operator-index:v{{ olm_catalog_version }}`
+
+The roles do not add `redhat-marketplace-index`. Older variable files list it under `desired_redhat_operators_additional_images`. Red Hat publishes that index through `v4.21` and does not publish `v4.22` or later. When `olm_catalog_version` is `4.22` or newer, omit `registry.redhat.io/redhat/redhat-marketplace-index` from the additional images. If it is listed, `oc-mirror` tries to copy a tag that does not exist and the mirror fails.
+
+`oc-mirror --v2 list operators --catalogs --version=4.22` still checks the marketplace catalog and prints `Invalid catalog reference "registry.redhat.io/redhat/redhat-marketplace-index:v4.22"`. The other three catalogs in that output are valid.
+
 Use Guide
 --------------
 
-While it is preferred to just download one of the pre-fabricated bundles we have provided above in the release download links, if you need to generate a bundle with your own custom code, or for a different version of Openshift, please feel free to follow these instructions.
+Write the values for the OpenShift version you want into a variables file, then run the playbooks below.
 
 On a machine that is not RHEL 9, set `OCPAG_IMAGE` and prefix each command below with `container/ocpag.sh`. The Controller image section above has the build, push, and run options.
 
@@ -321,6 +322,7 @@ desired_redhat_operators:
 #
 desired_redhat_operators_additional_images:
   - name: registry.redhat.io/redhat/redhat-operator-index:v4.11
+  # Published through v4.21. Omit this image when olm_catalog_version is 4.22 or later.
   - name: registry.redhat.io/redhat/redhat-marketplace-index:v4.11
   - name: registry.redhat.io/redhat/certified-operator-index:v4.11
   - name: registry.access.redhat.com/ubi8/httpd-24:1-226
