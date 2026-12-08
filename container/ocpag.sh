@@ -7,7 +7,8 @@
 #
 # The bundle destination, oc-mirror cache, pull secret, and ~/.docker/config.json
 # must live under $HOME or the current directory. Both are mounted into the
-# container.
+# container. $XDG_RUNTIME_DIR is mounted read-only so oc-mirror can read
+# $XDG_RUNTIME_DIR/containers/auth.json, which is Podman's registry login.
 set -euo pipefail
 
 is_container() {
@@ -56,6 +57,13 @@ elif [[ -d /usr/share/ca-certificates ]]; then
   PKI_MOUNTS=(-v /usr/share/ca-certificates:/usr/share/ca-certificates:ro)
 fi
 
+# Podman stores registry credentials in $XDG_RUNTIME_DIR/containers/auth.json.
+# oc-mirror's default --authfile is that path, and it is outside $HOME.
+RUNTIME_MOUNTS=()
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR}" ]]; then
+  RUNTIME_MOUNTS=(-e XDG_RUNTIME_DIR -v "${XDG_RUNTIME_DIR}:${XDG_RUNTIME_DIR}:ro")
+fi
+
 exec podman run -it --rm --pull=newer \
   --security-opt label=disable \
   --ulimit nofile=65536:65536 \
@@ -64,6 +72,7 @@ exec podman run -it --rm --pull=newer \
   -e http_proxy -e https_proxy -e no_proxy \
   -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY \
   "${PKI_MOUNTS[@]}" \
+  "${RUNTIME_MOUNTS[@]}" \
   -v "${WORKDIR}:${WORKDIR}" \
   -v "${HOME}:${HOME}" \
   --passwd-entry "${MYNAME}:x:${MYUID}:${MYGID}:${MYNAME}:${HOME}:/bin/bash" \
