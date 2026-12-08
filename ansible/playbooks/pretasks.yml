@@ -10,9 +10,9 @@
     mode: "u=rwx,g=rx,o=rx"
   when: destination_path.stat.isdir is not defined
 
-#- ansible.builtin.fail:
-#    msg: "pretasks | Path [{{ destination }}] does not exists. Please create the directory."
-#  when: destination_path.stat.exists == false
+# - ansible.builtin.fail:
+#     msg: "pretasks | Path [{{ destination }}] does not exists. Please create the directory."
+#   when: destination_path.stat.exists == false
 
 - name: "Checking space in {{ destination }} directory"
   ansible.builtin.debug:

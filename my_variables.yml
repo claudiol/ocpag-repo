@@ -55,7 +55,7 @@ oc_mirror_config:
 #
 # Path to the OpenShift Pull Secret
 #
-#pull_secret_path: /home/claudiol/work/oc-mirror/pull-secret.txt
+# pull_secret_path: /home/claudiol/work/oc-mirror/pull-secret.txt
 pull_secret_path: /home/rocky/.pullsecret.json
 
 
