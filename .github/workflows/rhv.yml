@@ -22,35 +22,35 @@ jobs:
       OCP_VERSION: ${{ secrets.OCP_VERSION }}
     steps:
 
-      - name: Checkout current branch
-        uses: actions/checkout@master
-        with:
-          ref: ${{ github.ref }}
+    - name: Checkout current branch
+      uses: actions/checkout@master
+      with:
+        ref: ${{ github.ref }}
 
-      - name: Clean and Prepare
-        run: |
-          rm -rf {rhv-content,rhv}
-          mkdir -p {rhv-content,rhv}
-          rm -f /tmp/pull_secret.txt
-          echo $PULL_SECRET > /tmp/pull_secret.txt
+    - name: Clean and Prepare
+      run: |
+        rm -rf {rhv-content,rhv}
+        mkdir -p {rhv-content,rhv}
+        rm -f /tmp/pull_secret.txt
+        echo $PULL_SECRET > /tmp/pull_secret.txt
 
-      - name: Write Variables File
-        run: |
-          cat > gh_actions_variables.yml << EOF
-          ocp_version: $OCP_VERSION
-          pull_secret_path: /tmp/pull_secret.txt
-          os_platform: linux
-          destination: rhv-content
-          cloud_selection: rhv
-          EOF
+    - name: Write Variables File
+      run: |
+        cat > gh_actions_variables.yml << EOF
+        ocp_version: $OCP_VERSION
+        pull_secret_path: /tmp/pull_secret.txt
+        os_platform: linux
+        destination: rhv-content
+        cloud_selection: rhv
+        EOF
 
-      - name: Generate Bundle Content
-        run: |
-          ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
+    - name: Generate Bundle Content
+      run: |
+        ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
 
-      - name: Compress and Package Content
-        run: |
-          tar -czvf rhv/openshift4-rhv-linux-$OCP_VERSION-x86_64.tar.gz rhv-content/*
+    - name: Compress and Package Content
+      run: |
+        tar -czvf rhv/openshift4-rhv-linux-$OCP_VERSION-x86_64.tar.gz rhv-content/*
 
 
   # checksum the file and prepare for upload
@@ -60,11 +60,11 @@ jobs:
     needs: generate_rhv_bundle
     steps:
 
-      - name: Checksum File
-        run: |
-          rm -f rhv/sha256sum.txt
-          (sha256sum rhv/* | sed 's, .*/, ,') > rhv-content/sha256sum.txt
-          mv rhv-content/sha256sum.txt rhv/
+    - name: Checksum File
+      run: |
+        rm -f rhv/sha256sum.txt
+        (sha256sum rhv/* | sed 's, .*/, ,') > rhv-content/sha256sum.txt
+        mv rhv-content/sha256sum.txt rhv/
 
   # this will upload whatever is in the local rhv directory to the remote rhv directory in the S3 bucket.
   upload_rhv_bundle:

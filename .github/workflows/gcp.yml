@@ -22,35 +22,35 @@ jobs:
       OCP_VERSION: ${{ secrets.OCP_VERSION }}
     steps:
 
-      - name: Checkout current branch
-        uses: actions/checkout@master
-        with:
-          ref: ${{ github.ref }}
+    - name: Checkout current branch
+      uses: actions/checkout@master
+      with:
+        ref: ${{ github.ref }}
 
-      - name: Clean and Prepare
-        run: |
-          rm -rf {gcp-content,gcp}
-          mkdir -p {gcp-content,gcp}
-          rm -f /tmp/pull_secret.txt
-          echo $PULL_SECRET > /tmp/pull_secret.txt
+    - name: Clean and Prepare
+      run: |
+        rm -rf {gcp-content,gcp}
+        mkdir -p {gcp-content,gcp}
+        rm -f /tmp/pull_secret.txt
+        echo $PULL_SECRET > /tmp/pull_secret.txt
 
-      - name: Write Variables File
-        run: |
-          cat > gh_actions_variables.yml << EOF
-          ocp_version: $OCP_VERSION
-          pull_secret_path: /tmp/pull_secret.txt
-          os_platform: linux
-          destination: gcp-content
-          cloud_selection: gcp
-          EOF
+    - name: Write Variables File
+      run: |
+        cat > gh_actions_variables.yml << EOF
+        ocp_version: $OCP_VERSION
+        pull_secret_path: /tmp/pull_secret.txt
+        os_platform: linux
+        destination: gcp-content
+        cloud_selection: gcp
+        EOF
 
-      - name: Generate Bundle Content
-        run: |
-          ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
+    - name: Generate Bundle Content
+      run: |
+        ansible-playbook generate.yml --extra-vars "@gh_actions_variables.yml"
 
-      - name: Compress and Package Content
-        run: |
-          tar -czvf gcp/openshift4-gcp-linux-$OCP_VERSION-x86_64.tar.gz gcp-content/*
+    - name: Compress and Package Content
+      run: |
+        tar -czvf gcp/openshift4-gcp-linux-$OCP_VERSION-x86_64.tar.gz gcp-content/*
 
 
   # checksum the file and prepare for upload
@@ -60,11 +60,11 @@ jobs:
     needs: generate_gcp_bundle
     steps:
 
-      - name: Checksum File
-        run: |
-          rm -f gcp/sha256sum.txt
-          (sha256sum gcp/* | sed 's, .*/, ,') > gcp-content/sha256sum.txt
-          mv gcp-content/sha256sum.txt gcp/
+    - name: Checksum File
+      run: |
+        rm -f gcp/sha256sum.txt
+        (sha256sum gcp/* | sed 's, .*/, ,') > gcp-content/sha256sum.txt
+        mv gcp-content/sha256sum.txt gcp/
 
   # this will upload whatever is in the local gcp directory to the remote gcp directory in the S3 bucket.
   upload_gcp_bundle:
