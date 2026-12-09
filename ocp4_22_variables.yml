@@ -1,0 +1,227 @@
+###################################
+#
+# Variables for OpenShift Images gathering
+#
+###################################
+
+#
+# Cloud selection
+#
+cloud_selection: metal
+
+#
+# Destination directory where you want all the binaries and images to be placed.
+#
+destination: /home/azureuser/images
+
+#
+# Platform target
+#
+desired_os_platform: linux
+
+#
+# Version of OpenShift needed.  Valid values are: stable-4.X or 4.X.X
+#
+desired_ocp_version: "4.22.24"
+ocp_version: "4.22.24"
+openshift_graph: true
+mirror_registry:
+  url: https://mirror.openshift.com/pub/openshift-v4/clients/mirror-registry/1.3.11/
+container_images_download: false
+
+# oc-mirror execution and ImageSetConfiguration behavior
+oc_mirror_config:
+  api_version: "v2"
+  cache_dir: /home/azureuser/images/cache
+  authfile: ~/.docker/config.json
+  storage:
+    local:
+      enabled: true
+    registry:
+      enabled: false
+  # Used by scripts/mirror-to-registry.sh to publish the disk mirror.
+  push:
+    registry: mirror-registry-ntv2f.eastus.cloudapp.azure.com
+    repository_prefix: ops_dev
+    dest_tls_verify: false
+    parallel_images: 1
+    parallel_layers: 1
+    repositories:
+      release: release
+      redhat: rh_operators
+      community: community_operators
+      certified: certified_operators 
+
+#
+# Path to the OpenShift Pull Secret
+#
+# pull_secret_path: /home/claudiol/work/oc-mirror/pull-secret.txt
+pull_secret_path: /home/azureuser/.pullsecret.json
+
+
+#
+# Temporary directory where self-extracting bundles will be created
+#
+bundle_destination_dir: /home/azureuser/bundles-4.22
+
+###################################
+# oc-mirror variables
+###################################
+
+#
+# oc-mirror archive size
+#
+desired_archive_size: 4
+
+#
+# Whether you want the full channel or not
+#
+openshift_full_channel: false
+
+#
+# Minimal version for OpenShift
+#
+openshift_min_version:
+
+#
+# Max version for OpenShift
+#
+openshift_max_version: 
+
+#
+# Shortest path
+#
+openshift_shortest_path: false
+
+#
+# Mirror every package in a catalog (channel heads only).
+# When a key is true, set the matching package list to [].
+#   redhat:    desired_redhat_operators: []
+#   community: desired_community_operators: []
+#   certified: desired_certified_operators: []
+# name and channel entries are ignored while the key is true.
+# The matching *_additional_images list is still copied.
+#
+operator_full_catalogs:
+  redhat: false
+  community: false
+  certified: false
+
+###################################
+# 
+# Operator Section
+#
+# Variables for Operator Images
+#
+###################################
+
+#
+# OLM version
+#
+olm_catalog_version: "4.22"
+olm_debug: false
+
+# 
+# Operators from the redhat-operators catalog.
+# When operator_full_catalogs.redhat is true, set this to [].
+desired_redhat_operators:
+  - name: advanced-cluster-management
+    channel: release-5.0
+  - name: ansible-automation-platform-operator
+    channel: stable-2.7
+  - name: openshift-gitops-operator
+    channel: latest
+  - name: openshift-external-secrets-operator
+    channel: stable-v1
+  - name: devspaces
+    channel: stable
+  - name: devworkspace-operator
+    channel: fast
+  - name: compliance-operator
+    channel: stable
+  - name: cluster-logging
+    channel: stable-6.7
+  - name: console-plugin-operator
+    channel: tech-preview-v1
+  - name: container-security-operator
+    channel: stable-3.18
+  - name: deployment-validation-operator
+    channel: alpha
+  - name: loki-operator
+    channel: stable-6.7
+  - name: netobserv-operator
+    channel: stable
+  - name: kubevirt-hyperconverged
+    channel: stable
+  - name: kubernetes-nmstate-operator
+    channel: stable
+  - name: node-maintenance-operator
+    channel: stable
+  - name: metallb-operator
+    channel: stable
+  - name: redhat-oadp-operator
+    channel: stable
+  - name: file-integrity-operator
+    channel: stable
+  - name: quay-operator
+    channel: stable-5.0
+  - name: openshift-cert-manager-operator
+    channel: stable-v1
+  - name: web-terminal
+    channel: fast
+  - name: rhbk-operator
+    channel: stable-v26.6
+  - name: multicluster-engine
+    channel: stable-5.0
+#
+# Additional images needed
+#
+desired_redhat_operators_additional_images:
+  - name: registry.redhat.io/redhat/redhat-operator-index:v4.22
+  - name: registry.redhat.io/redhat/certified-operator-index:v4.22
+  - name: registry.access.redhat.com/hi/httpd:latest
+  - name: registry.connect.redhat.com/hashicorp/vault:2.2
+  - name: registry.redhat.io/ansible-automation-platform-26/ee-supported-rhel9:2.0-1794537500
+  - name: registry.access.redhat.com/ubi8/ubi-minimal:latest
+  - name: registry.access.redhat.com/ubi10/ubi-minimal:1796635363
+  - name: quay.io/hybridcloudpatterns/utility-container
+  - name: quay.io/mer_services/ocpag:v4.22
+
+#
+# 
+# Operators from the community-operators catalog.
+# When operator_full_catalogs.community is true, set this to [].
+desired_community_operators:
+  - name: patterns-operator
+    channel: fast
+  - name: vault-secrets-operator
+    channel: stable
+  - name: external-secrets-operator
+    channel: alpha
+
+#
+# Additional images needed
+#
+desired_community_operators_additional_images:
+  - name: registry.redhat.io/redhat/community-operator-index:v4.22
+  # VP charts
+  - name: quay.io/hybridcloudpatterns/acm:0.2.12
+  - name: quay.io/hybridcloudpatterns/clustergroup:0.9.61
+  - name: quay.io/hybridcloudpatterns/gitea:0.0.4
+  - name: quay.io/hybridcloudpatterns/golang-external-secrets:0.2.0
+  - name: quay.io/hybridcloudpatterns/hashicorp-vault:0.1.12
+  - name: quay.io/hybridcloudpatterns/utility-container:latest
+  - name: quay.io/hybridcloudpatterns/imperative-container:latest
+  - name: quay.io/hybridcloudpatterns/pattern-install:0.0.20
+
+#
+# 
+# Operators from the certified-operators catalog.
+# When operator_full_catalogs.certified is true, set this to [].
+desired_certified_operators: []
+
+#
+# Additional images needed
+#
+desired_certified_operators_additional_images:
+  - name: registry.redhat.io/redhat/certified-operator-index:v4.22

@@ -170,14 +170,14 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 | **openshift_max_version** || oc-mirror optional: max value for OpenShift version ||
 | **openshift_shortest_path** || oc-mirror optional: Tell oc-mirror to use shortest path ||
 | **olm_catalog_version** || Version of OLM catalog to use for operators ||
-| **operator_full_catalogs** || Per-catalog switch for oc-mirror v2. Keys are `redhat`, `community`, and `certified`. A `true` value mirrors every package in that catalog at the head of each channel and does not write that catalog's package list. | all false |
+| **operator_full_catalogs** || Per-catalog switch for oc-mirror v2. Keys are `redhat`, `community`, and `certified`. A `true` value mirrors every package in that catalog at the head of each channel. Set the matching package list to `[]`. | all false |
 | **olm_debug**           || Debug flag to show OLM versions during run ||
-| **desired_redhat_operators** || List of Red Hat Operators to be mirrored | *name* - name of operator, *channel* - channel for operator |
-| **desired_redhat_operators_additional_images** || List of additional images | *name* - Name of additional image |
-| **desired_community_operators** || List of Community Operators to be mirrored ||
-| **desired_community_operators_additional_images** || List of additional images | *name* - Name of additional image |
-| **desired_certified_operators** || List of certified operators to be mirrored | *name* - name of operator, *channel* - channel for operator |
-| **desired_certified_operators_additional_images** || List of additional images | *name* - Name of additional image |
+| **desired_redhat_operators** || Red Hat packages to mirror when `operator_full_catalogs.redhat` is false. Set to `[]` when that key is true. | *name*, *channel* |
+| **desired_redhat_operators_additional_images** || Extra images copied with the Red Hat catalog. Still used when `redhat` is true. | *name* |
+| **desired_community_operators** || Community packages to mirror when `operator_full_catalogs.community` is false. Set to `[]` when that key is true. | *name*, *channel* |
+| **desired_community_operators_additional_images** || Extra images copied with the community catalog. Still used when `community` is true. | *name* |
+| **desired_certified_operators** || Certified packages to mirror when `operator_full_catalogs.certified` is false. Set to `[]` when that key is true. | *name*, *channel* |
+| **desired_certified_operators_additional_images** || Extra images copied with the certified catalog. Still used when `certified` is true. | *name* |
 | **oc_mirror_config** || oc-mirror settings. `api_version` is `v1` or `v2`. `cache_dir` and `authfile` are used by v2. `storage.local` or `storage.registry` selects where v1 metadata is written. `push.registry` and `push.repository_prefix` are read by `scripts/mirror-to-registry.sh`. ||
 | **container_images_download** (*bool*) || When true, save listed container images with podman into the bundle | false |
 
@@ -194,13 +194,36 @@ The operator roles mirror three catalogs. `olm_catalog_version` supplies the ver
 
 Set `oc_mirror_config.api_version` to `v2`. v2 reads `cache_dir` and `authfile` and does not use `storageConfig`.
 
-To mirror every package in a catalog, set that catalog's key in `operator_full_catalogs` to `true`. The v2 template then names the catalog and omits `packages`, which is the oc-mirror v2 form for every package at the head of each channel. Leave a key `false` to mirror only the package list for that catalog.
+To mirror every package in a catalog, set that catalog's key to `true` and set its package list to `[]`. The v2 template then names the catalog and omits `packages`, which mirrors every package at the head of each channel. `name` and `channel` entries left in the list are ignored. The matching `*_additional_images` list is still copied.
 
 ```yaml
 operator_full_catalogs:
   redhat: true
-  community: false
+  community: true
   certified: true
+
+desired_redhat_operators: []
+desired_community_operators: []
+desired_certified_operators: []
+```
+
+Leave a key `false` and list the packages to mirror for that catalog only:
+
+```yaml
+operator_full_catalogs:
+  redhat: false
+  community: false
+  certified: false
+
+desired_redhat_operators:
+  - name: advanced-cluster-management
+    channel: release-2.12
+desired_community_operators:
+  - name: patterns-operator
+    channel: fast
+desired_certified_operators:
+  - name: <certified package name>
+    channel: <channel name>
 ```
 
 This does not set `full: true`. That field copies every historical bundle of every channel and is a much larger mirror.
@@ -302,6 +325,10 @@ openshift_shortest_path: false
 
 #
 # Mirror every package in a catalog (channel heads only).
+# When a key is true, set the matching package list to [].
+#   redhat:    desired_redhat_operators: []
+#   community: desired_community_operators: []
+#   certified: desired_certified_operators: []
 #
 operator_full_catalogs:
   redhat: false
@@ -323,11 +350,8 @@ olm_catalog_version: "4.11"
 olm_debug: false
 
 # 
-# Operators from the redhat-operators catalog
-#
-# To list redhat operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/redhat-operator-index:v4.12
-#
+# Operators from the redhat-operators catalog.
+# When operator_full_catalogs.redhat is true, set this to [].
 desired_redhat_operators: 
   - name: advanced-cluster-management
     channel: release-2.7
@@ -351,10 +375,8 @@ desired_redhat_operators_additional_images:
 
 #
 # 
-# Operators from the community-operators catalog
-#
-# To list community operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/community-operator-index:v4.12
+# Operators from the community-operators catalog.
+# When operator_full_catalogs.community is true, set this to [].
 desired_community_operators:
   - name: patterns-operator
     channel: fast
@@ -372,10 +394,8 @@ desired_community_operators_additional_images:
 
 #
 # 
-# Operators from the certified-operators catalog
-#
-# To list community operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/community-operator-index:v4.12
+# Operators from the certified-operators catalog.
+# When operator_full_catalogs.certified is true, set this to [].
 desired_certified_operators: []
 
 #

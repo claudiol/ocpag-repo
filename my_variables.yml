@@ -95,7 +95,12 @@ openshift_shortest_path: false
 
 #
 # Mirror every package in a catalog (channel heads only).
-# Set a catalog to true to omit its package list.
+# When a key is true, set the matching package list to [].
+#   redhat:    desired_redhat_operators: []
+#   community: desired_community_operators: []
+#   certified: desired_certified_operators: []
+# name and channel entries are ignored while the key is true.
+# The matching *_additional_images list is still copied.
 #
 operator_full_catalogs:
   redhat: false
@@ -117,11 +122,8 @@ olm_catalog_version: "4.18"
 olm_debug: false
 
 # 
-# Operators from the redhat-operators catalog
-#
-# To list redhat operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/redhat-operator-index:v4.12
-#
+# Operators from the redhat-operators catalog.
+# When operator_full_catalogs.redhat is true, set this to [].
 desired_redhat_operators: 
   - name: advanced-cluster-management
     channel: release-2.12
@@ -144,10 +146,8 @@ desired_redhat_operators_additional_images:
 
 #
 # 
-# Operators from the community-operators catalog
-#
-# To list community operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/community-operator-index:v4.12
+# Operators from the community-operators catalog.
+# When operator_full_catalogs.community is true, set this to [].
 desired_community_operators:
   - name: patterns-operator
     channel: fast
@@ -165,10 +165,8 @@ desired_community_operators_additional_images:
 
 #
 # 
-# Operators from the certified-operators catalog
-#
-# To list community operators you can run:
-# oc-mirror list operators --catalog registry.redhat.io/redhat/community-operator-index:v4.18
+# Operators from the certified-operators catalog.
+# When operator_full_catalogs.certified is true, set this to [].
 desired_certified_operators: []
 
 #
