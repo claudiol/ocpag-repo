@@ -147,7 +147,9 @@ Environment variables forwarded into the container when they are set on the host
 | `http_proxy`, `https_proxy`, `no_proxy` | Outbound downloads |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Same proxy settings, uppercase form |
 
-`destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME`, under the directory you launched from, or under `$XDG_RUNTIME_DIR`. Those are the paths mounted into the container. Log in to `registry.redhat.io` with Podman on the host before listing or mirroring operator catalogs. `oc-mirror` reads `$XDG_RUNTIME_DIR/containers/auth.json` for that login. Log in to the mirror registry on the host before a push.
+`destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME`, under the directory you launched from, or under `$XDG_RUNTIME_DIR`. Those are the paths mounted into the container.
+
+`oc_mirror_config.authfile` is an absolute path. Ansible runs `oc-mirror` without a shell, so `~/.docker/config.json` is not expanded and is not read. Set it to the OpenShift pull secret, the same file as `pull_secret_path`. Download that secret from the [Red Hat Hybrid Cloud Console](https://console.redhat.com/openshift/install/pull-secret). Its `auths` entries must include `quay.io`. The release images are pulled from `quay.io/openshift-release-dev/ocp-release`. A Podman login to `registry.redhat.io` is stored in `$XDG_RUNTIME_DIR/containers/auth.json` and does not authorize that pull. `ocpag.sh oc-mirror list operators` can use the Podman file when you pass it with `--authfile`. The playbook does not. `scripts/mirror-to-registry.sh` reads this same `authfile`, so add the mirror registry login to that file before a push.
 
 Playbook Variables
 --------------
@@ -163,7 +165,7 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 | **desired_os_platform** (*string*)| *linux, macos, windows* | Which type of operating system you want to download binaries such as *oc* and *openshift-install* for. | linux |
 | **desired_ocp_version** (*string*)| 4.6.8 or stable-4.11 | Version of Openshift to target for pulling dependencies |  |
 | **desired_archive_size** (*string*)| 4 | Archive size in GiB passed to oc-mirror for size of tar balls created |  |
-| **pull_secret_path** (*string*) |  | Path to your pull secret file, which can be obtained in the Red Hat Cluster Manager website. |  |
+| **pull_secret_path** (*string*) | absolute path | OpenShift pull secret from the Red Hat Hybrid Cloud Console. `oc adm release extract` reads this path. |  |
 | **bundle_destination_dir** (*string*) | | Temporary directory where self-extracting bundles will be created | |
 | **openshift_full_channel** (*bool*) | | Whether you want the full channel or not as an oc-mirror option ||
 | **openshift_min_version** || oc-mirror optional: min value for OpenShift version ||
@@ -178,7 +180,7 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 | **desired_community_operators_additional_images** || Extra images copied with the community catalog. Still used when `community` is true. | *name* |
 | **desired_certified_operators** || Certified packages to mirror when `operator_full_catalogs.certified` is false. Set to `[]` when that key is true. | *name*, *channel* |
 | **desired_certified_operators_additional_images** || Extra images copied with the certified catalog. Still used when `certified` is true. | *name* |
-| **oc_mirror_config** || oc-mirror settings. `api_version` is `v1` or `v2`. `cache_dir` and `authfile` are used by v2. `storage.local` or `storage.registry` selects where v1 metadata is written. `push.registry` and `push.repository_prefix` are read by `scripts/mirror-to-registry.sh`. ||
+| **oc_mirror_config** || oc-mirror settings. `api_version` is `v1` or `v2`. `cache_dir` is the v2 cache directory. `authfile` is the absolute path of the OpenShift pull secret and must contain `quay.io`. Do not use `~`. `storage.local` or `storage.registry` selects where v1 metadata is written. `push.registry` and `push.repository_prefix` are read by `scripts/mirror-to-registry.sh`. ||
 | **container_images_download** (*bool*) || When true, save listed container images with podman into the bundle | false |
 
 <br />
@@ -276,7 +278,8 @@ container_images_download: false
 oc_mirror_config:
   api_version: "v2"
   cache_dir: /home/claudiol/work/bundle/cache
-  authfile: ~/.docker/config.json
+  # Absolute path of the OpenShift pull secret. Must include quay.io. Do not use ~.
+  authfile: /home/claudiol/work/oc-mirror/pull-secret.txt
   storage:
     local:
       enabled: true
