@@ -7,8 +7,13 @@
 # over SSH to localhost, then starts Quay with Podman and a systemd user
 # service. This script extracts that installer and calls it.
 #
-#   export MIRROR_REGISTRY_PASSWORD='choose-a-password'
+#   export MIRROR_REGISTRY_PASSWORD=$(openssl rand -hex 8)
+#   echo "$MIRROR_REGISTRY_PASSWORD"
 #   scripts/install-mirror-registry.sh
+#
+# openssl rand -hex 8 creates a 16-character password. Print it once and save
+# it. The script does not print the password, and the installer uses it for
+# the initial Quay user.
 #
 # Defaults match the Azure VM used with ocp4_22_variables.yml. Override them
 # with the variables below. Quay listens on 8443 unless you change the port.
@@ -19,7 +24,7 @@
 #   MIRROR_REGISTRY_PORT      default: 8443
 #   MIRROR_REGISTRY_ROOT      default: $HOME/quay-install
 #   MIRROR_REGISTRY_USER      default: init
-#   MIRROR_REGISTRY_PASSWORD  required
+#   MIRROR_REGISTRY_PASSWORD  required. Generate one with: openssl rand -hex 8
 #   MIRROR_REGISTRY_WORKDIR   default: $HOME/mirror-registry-install
 #
 set -euo pipefail
@@ -42,6 +47,7 @@ quay_hostname="${HOSTNAME_FQDN}:${PORT}"
 echo "Step 2: Check the initial Quay password is set."
 if [[ -z "${MIRROR_REGISTRY_PASSWORD:-}" ]]; then
   echo "Set MIRROR_REGISTRY_PASSWORD to the initial Quay user password." >&2
+  echo "Generate one with: export MIRROR_REGISTRY_PASSWORD=\$(openssl rand -hex 8)" >&2
   exit 1
 fi
 echo "  Password is set. It will not be printed."
