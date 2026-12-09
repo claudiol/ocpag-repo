@@ -31,7 +31,7 @@ container_images_download: false
 
 # oc-mirror execution and ImageSetConfiguration behavior
 oc_mirror_config:
-  api_version: "v1"
+  api_version: "v2"
   cache_dir: /home/rocky/work/bundle-4.17/cache
   authfile: ~/.docker/config.json
   storage:
@@ -94,9 +94,13 @@ openshift_max_version:
 openshift_shortest_path: false
 
 #
-# Operator full catalog
+# Mirror every package in a catalog (channel heads only).
+# Set a catalog to true to omit its package list.
 #
-operator_full_catalog: false
+operator_full_catalogs:
+  redhat: false
+  community: false
+  certified: false
 
 ###################################
 # 
