@@ -33,7 +33,8 @@ container_images_download: false
 oc_mirror_config:
   api_version: "v2"
   cache_dir: /home/azureuser/images/cache
-  authfile: ~/.docker/config.json
+  # Absolute path of the OpenShift pull secret. Must include quay.io. Do not use ~.
+  authfile: /home/azureuser/.pullsecret.json
   storage:
     local:
       enabled: true
@@ -41,7 +42,7 @@ oc_mirror_config:
       enabled: false
   # Used by scripts/mirror-to-registry.sh to publish the disk mirror.
   push:
-    registry: mirror-registry-ntv2f.eastus.cloudapp.azure.com
+    registry: mirror-registry-ntv2f.eastus.cloudapp.azure.com:8443
     repository_prefix: ops_dev
     dest_tls_verify: false
     parallel_images: 1
