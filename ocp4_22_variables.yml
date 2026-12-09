@@ -178,7 +178,6 @@ desired_redhat_operators:
 #
 desired_redhat_operators_additional_images:
   - name: registry.redhat.io/redhat/redhat-operator-index:v4.22
-  - name: registry.redhat.io/redhat/certified-operator-index:v4.22
   - name: registry.access.redhat.com/hi/httpd:latest
   - name: registry.connect.redhat.com/hashicorp/vault:2.2
   - name: registry.redhat.io/ansible-automation-platform-26/ee-supported-rhel9:2.0-1794537500
