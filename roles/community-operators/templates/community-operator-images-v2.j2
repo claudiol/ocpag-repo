@@ -10,10 +10,13 @@ archiveSize: {{ archive_size }}
 mirror:
   operators:
     - catalog: registry.redhat.io/redhat/community-operator-index:v{{ olm_catalog_version }}
+{% if (operator_full_catalogs | default({})).community | default(false) | bool %}
+{% else %}
       packages:
 {% for operator in desired_community_operators %}
-        - name: {{ operator.name }} 
+        - name: {{ operator.name }}
 {% endfor %}
+{% endif %}
 {% if desired_community_operators_additional_images %}
   additionalImages:
 {% for additionalimages in desired_community_operators_additional_images %}

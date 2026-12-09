@@ -170,6 +170,7 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 | **openshift_max_version** || oc-mirror optional: max value for OpenShift version ||
 | **openshift_shortest_path** || oc-mirror optional: Tell oc-mirror to use shortest path ||
 | **olm_catalog_version** || Version of OLM catalog to use for operators ||
+| **operator_full_catalogs** || Per-catalog switch for oc-mirror v2. Keys are `redhat`, `community`, and `certified`. A `true` value mirrors every package in that catalog at the head of each channel and does not write that catalog's package list. | all false |
 | **olm_debug**           || Debug flag to show OLM versions during run ||
 | **desired_redhat_operators** || List of Red Hat Operators to be mirrored | *name* - name of operator, *channel* - channel for operator |
 | **desired_redhat_operators_additional_images** || List of additional images | *name* - Name of additional image |
@@ -190,6 +191,19 @@ The operator roles mirror three catalogs. `olm_catalog_version` supplies the ver
 * `registry.redhat.io/redhat/redhat-operator-index:v{{ olm_catalog_version }}`
 * `registry.redhat.io/redhat/certified-operator-index:v{{ olm_catalog_version }}`
 * `registry.redhat.io/redhat/community-operator-index:v{{ olm_catalog_version }}`
+
+Set `oc_mirror_config.api_version` to `v2`. v2 reads `cache_dir` and `authfile` and does not use `storageConfig`.
+
+To mirror every package in a catalog, set that catalog's key in `operator_full_catalogs` to `true`. The v2 template then names the catalog and omits `packages`, which is the oc-mirror v2 form for every package at the head of each channel. Leave a key `false` to mirror only the package list for that catalog.
+
+```yaml
+operator_full_catalogs:
+  redhat: true
+  community: false
+  certified: true
+```
+
+This does not set `full: true`. That field copies every historical bundle of every channel and is a much larger mirror.
 
 The roles do not add `redhat-marketplace-index`. Older variable files list it under `desired_redhat_operators_additional_images`. Red Hat publishes that index through `v4.21` and does not publish `v4.22` or later. When `olm_catalog_version` is `4.22` or newer, omit `registry.redhat.io/redhat/redhat-marketplace-index` from the additional images. If it is listed, `oc-mirror` tries to copy a tag that does not exist and the mirror fails.
 
@@ -237,7 +251,7 @@ desired_ocp_version: "4.11.34"
 container_images_download: false
 
 oc_mirror_config:
-  api_version: "v1"
+  api_version: "v2"
   cache_dir: /home/claudiol/work/bundle/cache
   authfile: ~/.docker/config.json
   storage:
@@ -287,9 +301,12 @@ openshift_max_version:
 openshift_shortest_path: false
 
 #
-# Operator full catalog
+# Mirror every package in a catalog (channel heads only).
 #
-operator_full_catalog: false
+operator_full_catalogs:
+  redhat: false
+  community: false
+  certified: false
 
 ###################################
 # 
