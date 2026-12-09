@@ -106,5 +106,4 @@ for org in $ORGS; do
 done
 
 echo "Step 6: Organizations are ready."
-echo "  Push Dev with: scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml --prefix ops_dev"
-echo "  Promote the same bundle with --prefix ops_qa or --prefix ops_prod."
+echo "  Next: scripts/create-quay-robots.sh"

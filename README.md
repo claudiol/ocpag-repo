@@ -149,7 +149,7 @@ Environment variables forwarded into the container when they are set on the host
 
 `destination`, `oc_mirror_config.cache_dir`, `pull_secret_path`, `bundle_destination_dir`, and `oc_mirror_config.authfile` must sit under `$HOME`, under the directory you launched from, or under `$XDG_RUNTIME_DIR`. Those are the paths mounted into the container.
 
-`oc_mirror_config.authfile` is an absolute path. Ansible runs `oc-mirror` without a shell, so `~/.docker/config.json` is not expanded and is not read. Set it to the OpenShift pull secret, the same file as `pull_secret_path`. Download that secret from the [Red Hat Hybrid Cloud Console](https://console.redhat.com/openshift/install/pull-secret). Its `auths` entries must include `quay.io`. The release images are pulled from `quay.io/openshift-release-dev/ocp-release`. A Podman login to `registry.redhat.io` is stored in `$XDG_RUNTIME_DIR/containers/auth.json` and does not authorize that pull. `ocpag.sh oc-mirror list operators` can use the Podman file when you pass it with `--authfile`. The playbook does not. `scripts/mirror-to-registry.sh` reads this same `authfile`, so add the mirror registry login to that file before a push.
+`oc_mirror_config.authfile` is an absolute path. Ansible runs `oc-mirror` without a shell, so `~/.docker/config.json` is not expanded and is not read. Set it to the OpenShift pull secret, the same file as `pull_secret_path`. Download that secret from the [Red Hat Hybrid Cloud Console](https://console.redhat.com/openshift/install/pull-secret). Its `auths` entries must include `quay.io`. The release images are pulled from `quay.io/openshift-release-dev/ocp-release`. A Podman login to `registry.redhat.io` is stored in `$XDG_RUNTIME_DIR/containers/auth.json` and does not authorize that pull. `ocpag.sh oc-mirror list operators` can use the Podman file when you pass it with `--authfile`. The playbook does not. Leave this pull secret in place for the download. A push uses a separate robot auth file, passed to `scripts/mirror-to-registry.sh` with `--authfile`.
 
 Playbook Variables
 --------------
@@ -436,12 +436,39 @@ scripts/install-mirror-registry.sh
 
 `openssl rand -hex 8` creates a 16-character password. The installer uses it for the initial user, `init` unless `MIRROR_REGISTRY_USER` is set.
 
-Publish the disk mirror to a registry with `scripts/mirror-to-registry.sh`. Log in to that registry first so `oc_mirror_config.authfile` can authenticate. The release catalog is pushed with `--parallel-images` and `--parallel-layers` (default 1). Operator catalogs are not throttled. Catalogs missing from the bundle are skipped.
+Create one Quay organization per environment, then one robot in each organization. Dev is the only organization filled from the internet. QA and Prod are a later push of the same disk bundle, so the digests match and those environments can lag behind Dev.
 
+```bash
+export MIRROR_REGISTRY_PASSWORD='the-init-user-password'
+scripts/create-quay-organizations.sh
+scripts/create-quay-robots.sh
 ```
-./scripts/mirror-to-registry.sh --vars my_variables.yml
-./scripts/mirror-to-registry.sh --vars my_variables.yml --only release
+
+`scripts/create-quay-organizations.sh` creates `ops_dev`, `ops_qa`, and `ops_prod`. `scripts/create-quay-robots.sh` creates a robot named `mirror` in each one (`ops_dev+mirror`, `ops_qa+mirror`, `ops_prod+mirror`), adds it to a team named `mirror` with the admin role, and writes the auth files. Quay returns the robot token only in that create response. The script does not print the token.
+
+The auth files are `$HOME/.quay-ops_dev.json`, `$HOME/.quay-ops_qa.json`, and `$HOME/.quay-ops_prod.json`. An auth file holds one login per registry host. All three organizations are on the same host and port, so the robots cannot share `~/.docker/config.json` or `$XDG_RUNTIME_DIR/containers/auth.json`. The next login would replace the previous robot.
+
+If the robots already exist, set `MIRROR_REGISTRY_ROBOT` to the short name you used and write the files from the saved tokens. The script prompts once per organization and does not print the token.
+
+```bash
+export MIRROR_REGISTRY_ROBOT='mirror'
+scripts/create-quay-authfiles.sh
 ```
+
+`scripts/create-quay-robots.sh --regenerate` replaces an existing token and rewrites the auth file. The previous token stops working.
+
+Publish with the robot file for that organization. `--prefix` must be the organization the robot belongs to. `--authfile` overrides the pull secret for that command only.
+
+```bash
+scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+  --authfile "$HOME/.quay-ops_dev.json" --prefix ops_dev
+scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+  --authfile "$HOME/.quay-ops_qa.json" --prefix ops_qa
+scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+  --authfile "$HOME/.quay-ops_prod.json" --prefix ops_prod
+```
+
+The release catalog is pushed with `--parallel-images` and `--parallel-layers` (default 1). Operator catalogs are not throttled. Catalogs missing from the bundle are skipped. `--only release` limits one push to the release images.
 
 <br />
 

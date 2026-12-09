@@ -38,7 +38,9 @@ Options:
   --registry HOST:PORT   Mirror registry (overrides push.registry)
   --prefix NAME          Repository prefix (overrides push.repository_prefix)
   --cache DIR            oc-mirror cache directory
-  --authfile FILE        Registry auth file (default ~/.docker/config.json)
+  --authfile FILE        Push credentials. Use the robot file from
+                         scripts/create-quay-authfiles.sh. When omitted, the
+                         vars authfile is used, otherwise ~/.docker/config.json.
   --dest-tls-verify BOOL Verify the registry TLS certificate (default false)
   --only LIST            Comma-separated: release,redhat,community,certified
                          Default is all. Missing catalogs are skipped for all,
