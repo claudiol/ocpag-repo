@@ -46,10 +46,6 @@ for cmd in curl python3; do
   echo "  Found $(command -v "$cmd")"
 done
 
-json_string() {
-  python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"
-}
-
 cookie=$(mktemp)
 signin_body=$(mktemp)
 signin_json=$(mktemp)
@@ -57,14 +53,23 @@ org_body=$(mktemp)
 org_json=$(mktemp)
 trap 'rm -f "$cookie" "$signin_body" "$signin_json" "$org_body" "$org_json"' EXIT
 
+# Quay stores the CSRF token in the session. Sign-in replaces that session,
+# so the token from before login is rejected. Fetch again after sign-in and
+# keep the Set-Cookie from that response.
+fetch_csrf() {
+  local body
+  body=$(curl -sk -b "$cookie" -c "$cookie" "https://${registry}/csrf_token")
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["csrf_token"])' <<<"$body"
+}
+
 echo "Step 4: Sign in to https://${registry}."
-csrf_body=$(curl -sk -c "$cookie" "https://${registry}/csrf_token")
-csrf=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["csrf_token"])' <<<"$csrf_body")
+csrf=$(fetch_csrf)
 python3 -c 'import json,os,sys; json.dump({"username": sys.argv[1], "password": os.environ["MIRROR_REGISTRY_PASSWORD"]}, open(sys.argv[2], "w"))' \
   "$INIT_USER" "$signin_json"
 signin_code=$(curl -sk -o "$signin_body" -w '%{http_code}' \
   -b "$cookie" -c "$cookie" \
   -H "Content-Type: application/json" \
+  -H "X-Requested-With: XMLHttpRequest" \
   -H "X-CSRF-Token: ${csrf}" \
   --data-binary @"$signin_json" \
   "https://${registry}/api/v1/signin")
@@ -74,6 +79,7 @@ if [[ "$signin_code" != "200" ]]; then
   echo >&2
   exit 1
 fi
+csrf=$(fetch_csrf)
 echo "  Signed in."
 
 echo "Step 5: Create the organizations."
@@ -81,8 +87,9 @@ for org in $ORGS; do
   python3 -c 'import json,sys; json.dump({"name": sys.argv[1]}, open(sys.argv[2], "w"))' \
     "$org" "$org_json"
   code=$(curl -sk -o "$org_body" -w '%{http_code}' \
-    -b "$cookie" \
+    -b "$cookie" -c "$cookie" \
     -H "Content-Type: application/json" \
+    -H "X-Requested-With: XMLHttpRequest" \
     -H "X-CSRF-Token: ${csrf}" \
     --data-binary @"$org_json" \
     "https://${registry}/api/v1/organization/")
