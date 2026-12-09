@@ -426,6 +426,16 @@ Generating OpenShift self-extracting bundles ... done
 
 <br />
 
+Install the mirror registry on the VM with `scripts/install-mirror-registry.sh`. Run that script on the VM, not inside the ocpag container. Generate the initial Quay password and save the printed value. The script does not print it again.
+
+```bash
+export MIRROR_REGISTRY_PASSWORD=$(openssl rand -hex 8)
+echo "$MIRROR_REGISTRY_PASSWORD"
+scripts/install-mirror-registry.sh
+```
+
+`openssl rand -hex 8` creates a 16-character password. The installer uses it for the initial user, `init` unless `MIRROR_REGISTRY_USER` is set.
+
 Publish the disk mirror to a registry with `scripts/mirror-to-registry.sh`. Log in to that registry first so `oc_mirror_config.authfile` can authenticate. The release catalog is pushed with `--parallel-images` and `--parallel-layers` (default 1). Operator catalogs are not throttled. Catalogs missing from the bundle are skipped.
 
 ```
