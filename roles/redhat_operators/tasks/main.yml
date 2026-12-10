@@ -30,8 +30,18 @@
   when: 'oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v1"'
 
 - name: "V2 Mirroring Red Hat operator Images for OCP Version [ {{ ocp_version }} ]"
-  ansible.builtin.command: |
-    {{ dest }}/bin/oc-mirror --cache-dir {{ oc_mirror_config.cache_dir }}  --v2 --config /tmp/redhat-operator-images.yaml file://{{ dest }}/operators/redhat --authfile {{ oc_mirror_config.authfile }}
+  ansible.builtin.shell: |
+    "{{ role_path }}/../../scripts/run-oc-mirror.sh" \
+      "Mirroring Red Hat operators for {{ ocp_version }} into {{ dest }}/operators/redhat" \
+      -- \
+      "{{ dest }}/bin/oc-mirror" \
+      --cache-dir "{{ oc_mirror_config.cache_dir }}" \
+      --v2 \
+      --config /tmp/redhat-operator-images.yaml \
+      "file://{{ dest }}/operators/redhat" \
+      --authfile "{{ oc_mirror_config.authfile }}"
+  args:
+    executable: /bin/bash
   register: oc_mirror_rc
   changed_when: oc_mirror_rc.rc != 0
   when:

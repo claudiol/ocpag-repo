@@ -118,8 +118,18 @@
   when: 'oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"'
 
 - name: "OC-MIRROR V2 Mirroring Openshift Images for OCP Version [ {{ desired_ocp_version }} ]"
-  ansible.builtin.command: |
-    {{ dest }}/bin/oc-mirror --cache-dir {{ oc_mirror_config.cache_dir }}  --v2 --config /tmp/image-config.yaml file://{{ dest }}/openshift-release-dev --authfile {{ oc_mirror_config.authfile }}
+  ansible.builtin.shell: |
+    "{{ role_path }}/../../scripts/run-oc-mirror.sh" \
+      "Mirroring OpenShift {{ desired_ocp_version }} images into {{ dest }}/openshift-release-dev" \
+      -- \
+      "{{ dest }}/bin/oc-mirror" \
+      --cache-dir "{{ oc_mirror_config.cache_dir }}" \
+      --v2 \
+      --config /tmp/image-config.yaml \
+      "file://{{ dest }}/openshift-release-dev" \
+      --authfile "{{ oc_mirror_config.authfile }}"
+  args:
+    executable: /bin/bash
   register: oc_mirror_rc
   when: 'oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"'
 
