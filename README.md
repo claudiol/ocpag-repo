@@ -209,7 +209,7 @@ desired_community_operators: []
 desired_certified_operators: []
 ```
 
-Leave a key `false` and list the packages to mirror for that catalog only:
+Leave a key `false` and list the packages to mirror for that catalog only. An empty package list with that key set to `false` mirrors no packages from the catalog. The matching additional-image list is still copied, including the catalog index when it is listed there.
 
 ```yaml
 operator_full_catalogs:
