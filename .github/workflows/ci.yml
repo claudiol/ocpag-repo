@@ -51,6 +51,12 @@ jobs:
             roles
       - name: yamllint
         run: yamllint .
+      - name: Check variables files
+        run: >-
+          python3 scripts/check-variables.py
+          my_variables.yml
+          ocp4_17_variables.yml
+          ocp4_22_variables.yml
       - name: Shell syntax
         run: |
           bash -n create-bundle.sh
