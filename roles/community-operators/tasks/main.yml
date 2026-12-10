@@ -31,7 +31,17 @@
 
 - name: "OC-MIRROR V2 Mirroring Community operator Images for OCP Version [ {{ ocp_version }} ]"
   ansible.builtin.shell: |
-    {{ dest }}/bin/oc-mirror --cache-dir {{ oc_mirror_config.cache_dir }}  --v2 --config /tmp/community-operator-images.yaml file://{{ dest }}/operators/community --authfile {{ oc_mirror_config.authfile }}
+    "{{ role_path }}/../../scripts/run-oc-mirror.sh" \
+      "Mirroring community operators for {{ ocp_version }} into {{ dest }}/operators/community" \
+      -- \
+      "{{ dest }}/bin/oc-mirror" \
+      --cache-dir "{{ oc_mirror_config.cache_dir }}" \
+      --v2 \
+      --config /tmp/community-operator-images.yaml \
+      "file://{{ dest }}/operators/community" \
+      --authfile "{{ oc_mirror_config.authfile }}"
+  args:
+    executable: /bin/bash
   register: oc_mirror_rc
   when:
     - oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"
