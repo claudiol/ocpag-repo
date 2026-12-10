@@ -184,7 +184,7 @@ desired_redhat_operators_additional_images:
   - name: registry.redhat.io/ansible-automation-platform-26/ee-supported-rhel9:2.0-1794537500
   - name: registry.access.redhat.com/ubi8/ubi-minimal:latest
   - name: registry.access.redhat.com/ubi10/ubi-minimal:1796635363
-  - name: quay.io/hybridcloudpatterns/utility-container
+  - name: quay.io/hybridcloudpatterns/utility-container:latest
   - name: quay.io/mer_services/ocpag:v4.22
 
 #

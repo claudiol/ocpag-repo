@@ -34,7 +34,9 @@
     {{ dest }}/bin/oc-mirror --cache-dir {{ oc_mirror_config.cache_dir }}  --v2 --config /tmp/redhat-operator-images.yaml file://{{ dest }}/operators/redhat --authfile {{ oc_mirror_config.authfile }}
   register: oc_mirror_rc
   changed_when: oc_mirror_rc.rc != 0
-  when: 'oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"'
+  when:
+    - oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"
+    - (operator_full_catalogs | default({})).redhat | default(false) | bool or (desired_redhat_operators | default([]) | length > 0) or (desired_redhat_operators_additional_images | default([]) | length > 0)
 
 - name: Copy oc-mirror config file
   ansible.builtin.copy:

@@ -209,7 +209,7 @@ desired_community_operators: []
 desired_certified_operators: []
 ```
 
-Leave a key `false` and list the packages to mirror for that catalog only:
+Leave a key `false` and list the packages to mirror for that catalog only. An empty package list with that key set to `false` mirrors no packages from the catalog. The matching additional-image list is still copied, including the catalog index when it is listed there.
 
 ```yaml
 operator_full_catalogs:
@@ -237,7 +237,7 @@ The roles do not add `redhat-marketplace-index`. Older variable files list it un
 Use Guide
 --------------
 
-Write the values for the OpenShift version you want into a variables file, then run the playbooks below.
+Write the values for the OpenShift version you want into a variables file, then run the playbooks below. Check the file first with `scripts/check-variables.py ocp4_22_variables.yml`. It reports additional images that have neither a tag nor a digest, a marketplace index for 4.22 or newer, an authfile or pull secret that is not an absolute path, a cache directory that is the same as the bundle directory, and operator entries with a missing name or a padded channel.
 
 On a machine that is not RHEL 9, set `OCPAG_IMAGE` and prefix each command below with `container/ocpag.sh`. The Controller image section above has the build, push, and run options.
 
@@ -374,7 +374,7 @@ desired_redhat_operators_additional_images:
   - name: registry.redhat.io/ansible-automation-platform-23/ee-supported-rhel8:latest
   - name: ghcr.io/external-secrets/external-secrets:v0.8.1-ubi
   - name: registry.access.redhat.com/ubi8/ubi-minimal:latest
-  - name: quay.io/hybridcloudpatterns/utility-container
+  - name: quay.io/hybridcloudpatterns/utility-container:latest
 
 #
 # 

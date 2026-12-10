@@ -1,25 +1,29 @@
-# This config uses the headsOnly feature which will mirror the
-# latest version of each channel within each package contained
-# within a specified operator catalog
+# An empty package list is not a full catalog. oc-mirror mirrors every
+# package when the packages field is absent or null. Emit the catalog
+# only for a full catalog or a non-empty package list.
 {% if oc_mirror_config.api_version == "v2" %}
-{% if operators %}
+{% set full_catalog = (operator_full_catalogs | default({})).redhat | default(false) | bool %}
+{% set selected = desired_redhat_operators | default([]) %}
+{% set extra = desired_redhat_operators_additional_images | default([]) %}
+{% if full_catalog or (selected | length > 0) or (extra | length > 0) %}
 ---
 apiVersion: mirror.openshift.io/v2alpha1
 kind: ImageSetConfiguration
 archiveSize: {{ archive_size }}
 mirror:
+{% if full_catalog or (selected | length > 0) %}
   operators:
     - catalog: registry.redhat.io/redhat/redhat-operator-index:v{{ olm_catalog_version }}
-{% if (operator_full_catalogs | default({})).redhat | default(false) | bool %}
-{% else %}
+{% if not full_catalog %}
       packages:
-{% for operator in desired_redhat_operators %}
+{% for operator in selected %}
         - name: {{ operator.name }}
 {% endfor %}
 {% endif %}
-{% if desired_redhat_operators_additional_images %}
+{% endif %}
+{% if extra | length > 0 %}
   additionalImages:
-{% for additionalimages in desired_redhat_operators_additional_images %}
+{% for additionalimages in extra %}
     - name: {{ additionalimages.name }}
 {% endfor %}
 {% endif %}

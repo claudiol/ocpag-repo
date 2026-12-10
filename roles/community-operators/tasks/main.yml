@@ -33,7 +33,9 @@
   ansible.builtin.shell: |
     {{ dest }}/bin/oc-mirror --cache-dir {{ oc_mirror_config.cache_dir }}  --v2 --config /tmp/community-operator-images.yaml file://{{ dest }}/operators/community --authfile {{ oc_mirror_config.authfile }}
   register: oc_mirror_rc
-  when: 'oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"'
+  when:
+    - oc_mirror_config.api_version is defined and oc_mirror_config.api_version == "v2"
+    - (operator_full_catalogs | default({})).community | default(false) | bool or (desired_community_operators | default([]) | length > 0) or (desired_community_operators_additional_images | default([]) | length > 0)
 
 - name: Copy oc-mirror config file
   ansible.builtin.copy:
