@@ -8,9 +8,7 @@ Generates an Openshift dependency bundle for desired cloud, execution platform, 
 
 The playbooks write that content under `destination` on disk. Run `generate-bundle.yml` when you also want self-extracting `.run` installers. This repository does not publish pre-built bundles.
 
-This tool will not assume simultaneous contiguous access to a destination image repository. This tool is used to produce local disk content only.
-
-This tool will not create or fill an image registry for you.
+This tool will not assume simultaneous contiguous access to a destination image repository. This tool is used to produce local disk content only. Publishing that disk content to the mirror registry, and promoting it from Dev to QA to Prod, is described in [docs/operations.md](docs/operations.md).
 
 Continuous integration
 --------------
@@ -180,7 +178,7 @@ There is an example yaml file under examples/my_variables.yaml that you can use.
 | **desired_community_operators_additional_images** || Extra images copied with the community catalog. Still used when `community` is true. | *name* |
 | **desired_certified_operators** || Certified packages to mirror when `operator_full_catalogs.certified` is false. Set to `[]` when that key is true. | *name*, *channel* |
 | **desired_certified_operators_additional_images** || Extra images copied with the certified catalog. Still used when `certified` is true. | *name* |
-| **oc_mirror_config** || oc-mirror settings. `api_version` is `v1` or `v2`. `cache_dir` is the v2 cache directory. `authfile` is the absolute path of the OpenShift pull secret and must contain `quay.io`. Do not use `~`. `storage.local` or `storage.registry` selects where v1 metadata is written. `push.registry` and `push.repository_prefix` are read by `scripts/mirror-to-registry.sh`. ||
+| **oc_mirror_config** || oc-mirror settings. `api_version` is `v1` or `v2`. `cache_dir` is the shared v2 blob cache. Point every z-stream at the same cache and give each release its own `destination`. `authfile` is the absolute path of the OpenShift pull secret and must contain `quay.io`. Do not use `~`. `storage.local` or `storage.registry` selects where v1 metadata is written. `push.registry` and `push.repository_prefix` are read by `scripts/mirror-to-registry.sh`. ||
 | **container_images_download** (*bool*) || When true, save listed container images with podman into the bundle | false |
 
 <br />
@@ -426,49 +424,7 @@ Generating OpenShift self-extracting bundles ... done
 
 <br />
 
-Install the mirror registry on the VM with `scripts/install-mirror-registry.sh`. Run that script on the VM, not inside the ocpag container. Generate the initial Quay password and save the printed value. The script does not print it again.
-
-```bash
-export MIRROR_REGISTRY_PASSWORD=$(openssl rand -hex 8)
-echo "$MIRROR_REGISTRY_PASSWORD"
-scripts/install-mirror-registry.sh
-```
-
-`openssl rand -hex 8` creates a 16-character password. The installer uses it for the initial user, `init` unless `MIRROR_REGISTRY_USER` is set.
-
-Create one Quay organization per environment, then one robot in each organization. Dev is the only organization filled from the internet. QA and Prod are a later push of the same disk bundle, so the digests match and those environments can lag behind Dev.
-
-```bash
-export MIRROR_REGISTRY_PASSWORD='the-init-user-password'
-scripts/create-quay-organizations.sh
-scripts/create-quay-robots.sh
-```
-
-`scripts/create-quay-organizations.sh` creates `ops_dev`, `ops_qa`, and `ops_prod`. `scripts/create-quay-robots.sh` creates a robot named `mirror` in each one (`ops_dev+mirror`, `ops_qa+mirror`, `ops_prod+mirror`), adds it to a team named `mirror` with the admin role, and writes the auth files. Quay returns the robot token only in that create response. The script does not print the token.
-
-The auth files are `$HOME/.quay-ops_dev.json`, `$HOME/.quay-ops_qa.json`, and `$HOME/.quay-ops_prod.json`. An auth file holds one login per registry host. All three organizations are on the same host and port, so the robots cannot share `~/.docker/config.json` or `$XDG_RUNTIME_DIR/containers/auth.json`. The next login would replace the previous robot.
-
-If the robots already exist, set `MIRROR_REGISTRY_ROBOT` to the short name you used and write the files from the saved tokens. The script prompts once per organization and does not print the token.
-
-```bash
-export MIRROR_REGISTRY_ROBOT='mirror'
-scripts/create-quay-authfiles.sh
-```
-
-`scripts/create-quay-robots.sh --regenerate` replaces an existing token and rewrites the auth file. The previous token stops working.
-
-Publish with the robot file for that organization. `--prefix` must be the organization the robot belongs to. `--authfile` overrides the pull secret for that command only.
-
-```bash
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
-  --authfile "$HOME/.quay-ops_dev.json" --prefix ops_dev
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
-  --authfile "$HOME/.quay-ops_qa.json" --prefix ops_qa
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
-  --authfile "$HOME/.quay-ops_prod.json" --prefix ops_prod
-```
-
-The release catalog is pushed with `--parallel-images` and `--parallel-layers` (default 1). Operator catalogs are not throttled. Catalogs missing from the bundle are skipped. `--only release` limits one push to the release images.
+Mirror registry setup, the first disk mirror, Dev to QA to Prod promotion, and z-stream upgrades are in [docs/operations.md](docs/operations.md). Each release has its own destination directory. Every variables file points `oc_mirror_config.cache_dir` at the same blob cache, so a new z-stream downloads only the blobs that are not already there.
 
 <br />
 
