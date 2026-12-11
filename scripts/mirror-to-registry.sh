@@ -38,9 +38,11 @@ Options:
   --registry HOST:PORT   Mirror registry (overrides push.registry)
   --prefix NAME          Repository prefix (overrides push.repository_prefix)
   --cache DIR            oc-mirror cache directory
-  --authfile FILE        Push credentials. Use the robot file from
-                         scripts/create-quay-authfiles.sh. When omitted, the
-                         vars authfile is used, otherwise ~/.docker/config.json.
+  --authfile FILE        Push credentials for this mirror registry. Use the
+                         robot file from scripts/create-quay-authfiles.sh.
+                         When omitted, the vars authfile is used. In the
+                         checked-in vars file that is the OpenShift pull
+                         secret, which cannot push to the mirror.
   --dest-tls-verify BOOL Verify the registry TLS certificate (default false)
   --only LIST            Comma-separated: release,redhat,community,certified
                          Default is all. Missing catalogs are skipped for all,
@@ -354,6 +356,55 @@ destination_for() {
     printf 'docker://%s/%s' "$REGISTRY" "$repo"
   fi
 }
+
+if [[ ! -f "$AUTHFILE" ]]; then
+  echo "Auth file does not exist: ${AUTHFILE}" >&2
+  exit 1
+fi
+
+push_user=$(python3 -c 'import base64, json, sys
+path, registry = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    data = json.load(handle)
+auths = data.get("auths") or {}
+entry = None
+for key in (registry, "https://" + registry, "http://" + registry):
+    if key in auths:
+        entry = auths[key]
+        break
+if entry is None:
+    sys.stdout.write("missing")
+    sys.exit(0)
+raw = base64.b64decode(entry.get("auth") or "").decode()
+user = raw.split(":", 1)[0]
+if not user:
+    sys.stdout.write("bad")
+    sys.exit(0)
+sys.stdout.write(user)
+' "$AUTHFILE" "$REGISTRY")
+
+case "$push_user" in
+  missing)
+    echo "No login for ${REGISTRY} in ${AUTHFILE}." >&2
+    echo "This file cannot push to the mirror. Pass the robot auth file for the organization in --prefix." >&2
+    if [[ -n "$PREFIX" ]]; then
+      echo "  --authfile \"\$HOME/.quay-${PREFIX}.json\" --prefix ${PREFIX}" >&2
+    fi
+    exit 1
+    ;;
+  bad)
+    echo "Auth file ${AUTHFILE} has an empty login for ${REGISTRY}." >&2
+    exit 1
+    ;;
+esac
+
+if [[ -n "$PREFIX" && "$push_user" == *"+"* && "$push_user" != "${PREFIX}+"* ]]; then
+  echo "Login ${push_user} in ${AUTHFILE} cannot push to organization ${PREFIX}." >&2
+  echo "Pass --authfile \"\$HOME/.quay-${PREFIX}.json\" with --prefix ${PREFIX}." >&2
+  exit 1
+fi
+
+echo "Push login: ${push_user} at ${REGISTRY} (${AUTHFILE})"
 
 ran=0
 skipped=0

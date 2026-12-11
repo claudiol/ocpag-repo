@@ -52,6 +52,13 @@ Do not run a second mirror into a destination you still need to promote. oc-mirr
 
 `scripts/check-variables.py` checks a variables file before a mirror. It reports an additional image with neither a tag nor a digest, a marketplace index for 4.22 or newer, an authfile or pull secret that is not an absolute path, a cache directory that is the same as the bundle directory, and an operator entry with a missing name or a padded channel.
 
+One oc-mirror process may use the shared cache at a time. `scripts/with-mirror-lock.sh` reads `oc_mirror_config.cache_dir` from the variables file and holds `<cache_dir>/oc-mirror.lock` until the command exits. A second job waits. Wrap every `generate*.yml` playbook and every `scripts/mirror-to-registry.sh` run. Disk-to-mirror uses the cache too.
+
+```bash
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  ansible-playbook generate.yml -e @ocp4_22_variables.yml
+```
+
 ## First mirror
 
 Check the variables file, then download to disk. `generate.yml` writes the release payload under `<destination>/openshift-release-dev`. The operator playbooks write `<destination>/operators/redhat`, `operators/community`, and `operators/certified`.
@@ -62,16 +69,23 @@ With `openshift_full_channel: false` and empty `openshift_min_version` and `open
 
 ```bash
 scripts/check-variables.py ocp4_22_variables.yml
-ansible-playbook generate.yml -e @ocp4_22_variables.yml
-ansible-playbook generate-rh-operators.yml -e @ocp4_22_variables.yml
-ansible-playbook generate-community-operators.yml -e @ocp4_22_variables.yml
-ansible-playbook generate-certified-operators.yml -e @ocp4_22_variables.yml
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  ansible-playbook generate.yml -e @ocp4_22_variables.yml
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  ansible-playbook generate-rh-operators.yml -e @ocp4_22_variables.yml
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  ansible-playbook generate-community-operators.yml -e @ocp4_22_variables.yml
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  ansible-playbook generate-certified-operators.yml -e @ocp4_22_variables.yml
 ```
+
+Back up the destination directory after these playbooks succeed and before you delete it. The backup is the `mirror_*.tar` archives and each `working-dir`. Leave the shared cache out of that copy. Restoring the backup on another disk lets `scripts/mirror-to-registry.sh --bundle` promote the same bits without the original VM directory.
 
 Push that disk bundle to Dev only:
 
 ```bash
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
   --authfile "$HOME/.quay-ops_dev.json" --prefix ops_dev
 ```
 
@@ -91,10 +105,12 @@ The release push uses `--parallel-images` and `--parallel-layers` from the varia
 Do not run the generate playbooks again for a promotion. Keep the disk directory until Prod has that same bundle. Push it to the next organization with that organization's robot.
 
 ```bash
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
   --authfile "$HOME/.quay-ops_qa.json" --prefix ops_qa
 
-scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
+scripts/with-mirror-lock.sh --vars ocp4_22_variables.yml -- \
+  scripts/mirror-to-registry.sh --vars ocp4_22_variables.yml \
   --authfile "$HOME/.quay-ops_prod.json" --prefix ops_prod
 ```
 
@@ -119,9 +135,45 @@ Leave `olm_catalog_version` at `4.22`. Leave `openshift_full_channel` false and 
 
 ```bash
 scripts/check-variables.py ocp4_22_25_variables.yml
-ansible-playbook generate.yml -e @ocp4_22_25_variables.yml
-scripts/mirror-to-registry.sh --vars ocp4_22_25_variables.yml \
+scripts/with-mirror-lock.sh --vars ocp4_22_25_variables.yml -- \
+  ansible-playbook generate.yml -e @ocp4_22_25_variables.yml
+scripts/with-mirror-lock.sh --vars ocp4_22_25_variables.yml -- \
+  scripts/mirror-to-registry.sh --vars ocp4_22_25_variables.yml \
   --authfile "$HOME/.quay-ops_dev.json" --prefix ops_dev --only release
 ```
 
 Keep using `ocp4_22_variables.yml` and `/home/azureuser/images` to promote 4.22.24 until that bundle has reached Prod. The same steps apply to 4.22.26: a new destination directory, the same shared cache, and a variables file that still names `4.22` for the operator catalogs.
+
+## Verify the cluster
+
+oc-mirror writes the cluster manifests during the disk-to-mirror push. They describe the registry and organization from that push. Apply the Dev files only to a development cluster. After a push to `ops_qa` or `ops_prod`, apply the files written by that push.
+
+Release manifests:
+
+```text
+<destination>/openshift-release-dev/working-dir/cluster-resources/
+```
+
+Operator manifests, one directory per catalog that was pushed:
+
+```text
+<destination>/operators/redhat/working-dir/cluster-resources/
+<destination>/operators/community/working-dir/cluster-resources/
+<destination>/operators/certified/working-dir/cluster-resources/
+```
+
+A release-only push writes `idms-oc-mirror.yaml`, `itms-oc-mirror.yaml`, `signature-configmap.yaml`, and `updateService.yaml`. It does not write a CatalogSource. An operator push writes the CatalogSource and ClusterCatalog files for that catalog.
+
+Before applying, confirm every mirror in `idms-oc-mirror.yaml` uses this registry and the organization you just pushed. Then apply that directory:
+
+```bash
+oc apply -f <destination>/openshift-release-dev/working-dir/cluster-resources/
+oc apply -f <destination>/operators/redhat/working-dir/cluster-resources/
+oc apply -f <destination>/operators/community/working-dir/cluster-resources/
+oc apply -f <destination>/operators/certified/working-dir/cluster-resources/
+oc get imagedigestmirrorset,imagetagmirrorset
+oc get catalogsource -n openshift-marketplace
+oc get pods -n openshift-marketplace
+```
+
+The CatalogSource pods for the catalogs you pushed should be `Running`. The image in each CatalogSource should be the index in that cluster's organization, not `registry.redhat.io` and not another environment's organization. `oc adm upgrade` should list the mirrored release. A channel head you did not put in the variables file should not appear as a new catalog package.

@@ -424,7 +424,7 @@ Generating OpenShift self-extracting bundles ... done
 
 <br />
 
-Mirror registry setup, the first disk mirror, Dev to QA to Prod promotion, and z-stream upgrades are in [docs/operations.md](docs/operations.md). Each release has its own destination directory. Every variables file points `oc_mirror_config.cache_dir` at the same blob cache, so a new z-stream downloads only the blobs that are not already there.
+Mirror registry setup, the first disk mirror, Dev to QA to Prod promotion, and z-stream upgrades are in [docs/operations.md](docs/operations.md). Each release has its own destination directory. Every variables file points `oc_mirror_config.cache_dir` at the same blob cache, so a new z-stream downloads only the blobs that are not already there. That guide also covers the bundle backup, the shared-cache lock, and the ImageDigestMirrorSet and CatalogSource check after a push.
 
 <br />
 
